@@ -17,17 +17,31 @@ import (
 
 const stateFile = "state.json"
 
-// exitError carries claude's exit code up to main.
-type exitError struct{ code int }
+// exitError carries the exit code of claude or codex up to main.
+type exitError struct {
+	code int
+	// program is empty for claude.
+	program string
+}
 
-func (e exitError) Error() string { return fmt.Sprintf("claude exited with status %d", e.code) }
+func (e exitError) Error() string {
+	program := e.program
+	if program == "" {
+		program = "claude"
+	}
+	return fmt.Sprintf("%s exited with status %d", program, e.code)
+}
 
 func newStateStore() (*state.Store, error) {
 	dataDir, err := config.DataDir()
 	if err != nil {
 		return nil, err
 	}
-	return state.NewStore(filepath.Join(dataDir, stateFile)), nil
+	return newStore(dataDir, stateFile), nil
+}
+
+func newStore(dataDir, file string) *state.Store {
+	return state.NewStore(filepath.Join(dataDir, file))
 }
 
 func newRunCmd() *cobra.Command {
