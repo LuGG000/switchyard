@@ -111,6 +111,29 @@ Without `--resume` or `--fresh`, `carry_context` decides. Carrying the context
 makes the new account process it again with a cold prompt cache, and it counts
 against that account's limit.
 
+### Codex CLI
+
+The OpenAI Codex CLI has its own profiles and commands; each profile is a `CODEX_HOME` with a ChatGPT login.
+
+```
+switchyard codex add main --existing    # use the login in ~/.codex
+switchyard codex add second             # log in a second account
+switchyard codex list                   # login and 5h/7d usage
+switchyard codex run                    # interactive codex with failover
+switchyard codex run -- exec "prompt"   # headless, continues in the next profile by itself
+switchyard codex remove second
+```
+
+Sessions, skills, rules, `AGENTS.md`, `hooks.json` and `config.toml` are shared with `~/.codex`. The limits
+are read with `codex app-server`, which costs no usage. `mode`, `strategy`, `carry_context`,
+`continue_prompt` and the limits on automatic switches apply as for claude; the proactive thresholds only
+steer which profile is chosen next. In mode `ask` the question comes after you quit codex.
+`status`, `switch`, `doctor`, the mod and the shell wrapper are for claude only.
+
+**Not verified yet:** a real limit, and resuming a session under a *different* account. Codex stores
+encrypted data in a session that may be bound to the account that wrote it; if resuming fails, set
+`carry_context` to `false`.
+
 ### Your existing login
 
 If you already use claude, `switchyard init` finds the subscription login in `~/.claude` and offers it

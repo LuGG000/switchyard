@@ -22,9 +22,11 @@ type Launcher struct {
 	Claude string
 	// Environ is the environment before scrubbing.
 	Environ []string
-	Stdin   io.Reader
-	Stdout  io.Writer
-	Stderr  io.Writer
+	// Env builds the child environment for a profile dir; nil means claudeenv.ForProfile.
+	Env    func(base []string, profileDir string) []string
+	Stdin  io.Reader
+	Stdout io.Writer
+	Stderr io.Writer
 	// Stop, when closed, ends the running claude: it is asked to terminate and
 	// killed if it is still alive after StopGrace. Run then returns its exit code.
 	Stop <-chan struct{}
@@ -41,7 +43,11 @@ type Launcher struct {
 func (l *Launcher) Run(ctx context.Context, p profiles.Profile, args []string) (int, error) {
 	defer saveTerminal()()
 	cmd := exec.Command(l.Claude, args...)
-	cmd.Env = claudeenv.ForProfile(l.Environ, p.Dir)
+	env := l.Env
+	if env == nil {
+		env = claudeenv.ForProfile
+	}
+	cmd.Env = env(l.Environ, p.Dir)
 	cmd.Stdin, cmd.Stdout, cmd.Stderr = l.Stdin, l.Stdout, l.Stderr
 
 	interrupts := make(chan os.Signal, 1)
