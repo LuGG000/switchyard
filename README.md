@@ -6,7 +6,8 @@
 
 Open-source account switcher with limit failover for Claude Code subscription
 logins (Pro/Max). Keep several of your own logins as profiles; when one hits its
-usage limit, switchyard continues the conversation in the next one.
+usage limit, switchyard continues the conversation in the next one. The OpenAI
+Codex CLI works the same way with ChatGPT logins (see [Codex CLI](#codex-cli)).
 
 **Status: early development.** Profiles, switching, `run`, the failover (headless and interactive)
 and the mod have been used with the real `claude` on Windows. A real usage limit has not been
@@ -44,7 +45,7 @@ What happens at a limit is set with `switchyard config set mode ask|auto` (see [
 
 ## Install
 
-You need Claude Code (`claude` on your `PATH`, tested with 2.1.296) and a Pro or Max login for each account, on Windows, Linux or macOS (see [Scope](#scope)); Go 1.26 or newer only to build from source. A step-by-step guide from install to removal is in [docs/SETUP.md](docs/SETUP.md).
+You need Claude Code (`claude` on your `PATH`, tested with 2.1.296) and a Pro or Max login for each account, on Windows, Linux or macOS (see [Scope](#scope)); Go 1.26 or newer only to build from source. For Codex only, you need the Codex CLI and a ChatGPT login for each account instead of Claude Code. A step-by-step guide from install to removal is in [docs/SETUP.md](docs/SETUP.md).
 
 From source (Go 1.26 or newer):
 
@@ -123,6 +124,8 @@ switchyard codex run                    # interactive codex with failover
 switchyard codex run -- exec "prompt"   # headless, continues in the next profile by itself
 switchyard codex remove second
 ```
+
+The step-by-step guide is in [docs/SETUP.md](docs/SETUP.md#codex-cli).
 
 Sessions, skills, rules, `AGENTS.md`, `hooks.json` and `config.toml` are shared with `~/.codex`. The limits
 are read with `codex app-server`, which costs no usage. `mode`, `strategy`, `carry_context`,
