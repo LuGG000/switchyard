@@ -1,6 +1,6 @@
 # Maintainer: LuGG000 <81622672+LuGG000@users.noreply.github.com>
 pkgname=switchyard-bin
-pkgver=0.3.1
+pkgver=0.4.0
 pkgrel=1
 pkgdesc='Account switcher with limit failover for Claude Code subscription logins (prebuilt binary)'
 arch=('x86_64' 'aarch64')
@@ -10,8 +10,8 @@ provides=('switchyard')
 conflicts=('switchyard')
 source_x86_64=("$url/releases/download/v$pkgver/switchyard_${pkgver}_linux_amd64.tar.gz")
 source_aarch64=("$url/releases/download/v$pkgver/switchyard_${pkgver}_linux_arm64.tar.gz")
-sha256sums_x86_64=('3ba9a6adcd341efd7087b8bcc0649ab295e53c7649af66927c6ec2281269c592')
-sha256sums_aarch64=('15718281b7125ccb67d0344460b5eca71c02ecd92be77f4911636c2c1bf7b7a6')
+sha256sums_x86_64=('074e7b53711a7d4707ef775d74c335d0c170aaa3166d2a2ec858406b128c78b3')
+sha256sums_aarch64=('10c187036bf16dd51a23640886644a84f6fe996a8927e07dfbbb98a935f27af4')
 
 package() {
   install -Dm755 switchyard "$pkgdir/usr/bin/switchyard"
