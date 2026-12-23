@@ -2,6 +2,9 @@
 
 A complete walk-through from nothing to a working failover. The README has the five-line version.
 
+Using the OpenAI Codex CLI? Install switchyard ([step 1](#1-install-switchyard)), then follow
+[Codex CLI](#codex-cli); steps 2 to 8 are for Claude Code.
+
 ## What you need
 
 - **Claude Code** (`claude`) installed and on your `PATH`. Tested with 2.1.296; switchyard uses its
@@ -117,9 +120,52 @@ README section "VS Code". The Claude desktop app cannot be used with switchyard.
 `switchyard update` checks for a newer release and `switchyard update --install` installs it; a running claude
 session is not interrupted. The mod is updated with `claude plugin update switchyard-mod@switchyard`.
 
+## Codex CLI
+
+Needs switchyard 0.4.0 or newer, the Codex CLI (`codex`) on your `PATH` (tested with 0.180.0) and one ChatGPT
+login per account. Claude Code is not needed.
+
+1. Create the profiles. If codex is already logged in with a ChatGPT account, use that login as the first one:
+
+   ```
+   switchyard codex add main --existing   # or, without a login yet: switchyard codex add main
+   switchyard codex add second
+   ```
+
+   `add` opens the browser login. Sign in with the **other** account for the second profile, in a private
+   window if the browser is still signed in to the first.
+2. Check that both profiles show `ChatGPT`, with their five-hour and seven-day usage:
+
+   ```
+   switchyard codex list
+   ```
+
+3. Decide what happens at a limit:
+
+   ```
+   switchyard config set mode auto   # switch while codex runs
+   switchyard config set mode ask    # default: ask after you quit codex
+   ```
+
+4. Start codex through switchyard, in your project folder. A plain `codex` does not fail over.
+
+   ```
+   switchyard codex run                        # new session
+   switchyard codex run -- resume              # pick an earlier session
+   switchyard codex run -- resume --last       # continue the last one
+   switchyard codex run -p second              # start with a particular profile
+   switchyard codex run -- exec "prompt"       # headless, moves to the next profile by itself
+   ```
+
+A real usage limit and resuming a session under a different account are not verified. If resuming fails after a
+switch, run `switchyard config set carry_context false`; the next account then starts a new session.
+
+To remove a profile, run `switchyard codex remove <name>`.
+
 ## Removing switchyard
 
-1. Remove every profile: `switchyard remove <name>` (a profile made with `--existing` loses only its link).
+1. Remove every profile: `switchyard remove <name>` and `switchyard codex remove <name>` (a profile made with
+   `--existing` loses only its link).
 2. Remove the mod: `claude plugin uninstall switchyard-mod@switchyard`.
 3. Remove the `switchyard shell-init` line from your shell startup file, if you added it (PowerShell:
    `notepad $PROFILE`; bash `~/.bashrc`; zsh `~/.zshrc`; fish `~/.config/fish/config.fish`), then open a
