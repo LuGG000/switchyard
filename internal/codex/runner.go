@@ -32,8 +32,9 @@ type Runner struct {
 	ReadLimits func(ctx context.Context, p profiles.Profile) (Limits, error)
 	// Prepare is called before codex is started with p.
 	Prepare func(p profiles.Profile) error
-	// Ask decides about a switch in ask mode; nil never switches.
-	Ask func(from, to string) bool
+	// Ask decides about a switch in ask mode; nil never switches. With a positive timeout an
+	// unanswered question switches, which expired reports.
+	Ask func(from, to string, timeout time.Duration) (yes, expired bool)
 	// Poll is how often a running interactive codex is checked for a limit.
 	Poll   time.Duration
 	Now    func() time.Time
@@ -88,8 +89,22 @@ func (r *Runner) Run(ctx context.Context, start profiles.Profile, args []string)
 		switch {
 		case !ran:
 		case !cmd.headless && r.Config.Mode == config.ModeAsk:
-			if r.Ask == nil || !r.Ask(current.Name, next.Name) {
+			if r.Ask == nil {
 				return code, nil
+			}
+			// Without an answer a switch is automatic, so it has to be within the limits for those.
+			timeout := time.Duration(r.Config.AskTimeout) * time.Second
+			if breaker.Allowed(r.Store, breaker.FromConfig(r.Config), r.Now()) != nil {
+				timeout = 0
+			}
+			yes, expired := r.Ask(current.Name, next.Name, timeout)
+			if !yes {
+				return code, nil
+			}
+			if expired {
+				if err := breaker.Record(r.Store, r.Now()); err != nil {
+					return code, err
+				}
 			}
 		default:
 			if err := breaker.Allowed(r.Store, breaker.FromConfig(r.Config), r.Now()); err != nil {

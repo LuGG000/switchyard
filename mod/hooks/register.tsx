@@ -52,6 +52,16 @@ async function loadSettings($: Engine): Promise<Settings | null> {
   return 'stdout' in result ? parseConfig(result.stdout) : null
 }
 
+/** The prompt the pane's "keep going" sets; any other can be set with `switchyard config set`. */
+const KEEP_GOING = 'Continue where you left off.'
+
+/** Opens the pane at the start of a session for users who want it there. */
+async function autostart($: Engine): Promise<void> {
+  if ((await loadSettings($))?.mod_autostart) {
+    await open($, 'main')
+  }
+}
+
 /** Reads the state of switchyard from its CLI; a missing or failing command is a snapshot, not an error. */
 async function load($: Engine): Promise<Snapshot> {
   const result = await run($, ['status', '--json'])
@@ -159,13 +169,14 @@ export const register: Register = on => {
     await $.command.register({
       name: 'switchyard',
       description: 'Accounts, failover and style of switchyard',
-      argumentHint: '[style | switch <account> [resume|fresh] | mode [auto|ask] | update]',
+      argumentHint: '[style | switch <account> [resume|fresh] | mode [auto|ask] | autostart <on|off> | update]',
     })
 
     // Polling is what tells the launcher a mod is here; it also picks up a limit that waits for the buttons.
     $.clock.every(2_000, () => {
       void watchDecision($)
     })
+    void autostart($)
 
     return next(e)
   })
@@ -192,6 +203,8 @@ export const register: Register = on => {
 
         return { text: pending ? await installUpdate($, pending.version) : 'switchyard is up to date.' }
       }
+      case 'autostart':
+        return { text: await setSetting($, 'mod_autostart', String(command.on)) }
       case 'mode': {
         if (command.mode !== null) {
           return { text: await setSetting($, 'mode', command.mode) }
@@ -370,7 +383,7 @@ export const register: Register = on => {
         {question && (
           <Box flexDirection="column" borderStyle="round" borderColor={colors.high} paddingX={1}>
             <Text bold color={colors.high}>{question.profile} reached its limit</Text>
-            {dim(`claude keeps running while you choose (${secondsLeft(question.expires_at, now)} s left, then the terminal asks).`)}
+            {dim(`claude keeps running while you choose (${secondsLeft(question.expires_at, now)} s left, then ${settings?.ask_timeout_seconds ? 'it continues by itself' : 'the terminal asks'}).`)}
             {question.options.map(name => (
               <Box key={name} gap={1} flexWrap="wrap">
                 <Button
@@ -417,6 +430,21 @@ export const register: Register = on => {
             <Box gap={1} flexWrap="wrap">
               {choice('carry-on', 'take it along', settings.carry_context, 'carry_context', 'true')}
               {choice('carry-off', 'start new', !settings.carry_context, 'carry_context', 'false')}
+            </Box>
+            {dim('A question nobody answers')}
+            <Box gap={1} flexWrap="wrap">
+              {choice('ask-timeout', 'continue after 30 s', settings.ask_timeout_seconds > 0, 'ask_timeout_seconds', '30')}
+              {choice('ask-wait', 'wait for me', settings.ask_timeout_seconds === 0, 'ask_timeout_seconds', '0')}
+            </Box>
+            {dim('After a switch at a limit')}
+            <Box gap={1} flexWrap="wrap">
+              {choice('keep-going', 'keep working', settings.continue_prompt !== '', 'continue_prompt', KEEP_GOING)}
+              {choice('keep-wait', 'wait for my message', settings.continue_prompt === '', 'continue_prompt', '')}
+            </Box>
+            {dim('This pane when claude starts')}
+            <Box gap={1} flexWrap="wrap">
+              {choice('autostart-on', 'show', settings.mod_autostart, 'mod_autostart', 'true')}
+              {choice('autostart-off', 'hidden', !settings.mod_autostart, 'mod_autostart', 'false')}
             </Box>
           </Box>
         )}

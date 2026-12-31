@@ -14,6 +14,7 @@ import {
   usageLevel,
 } from '../hooks/status'
 
+const DEFAULTS = { ask_timeout_seconds: 0, continue_prompt: '', mod_autostart: false }
 const NO_COLORS = { background: '', text: '', low: '', medium: '', high: '', border_active: '', border: '' }
 
 const OK = JSON.stringify({
@@ -105,7 +106,7 @@ test('a reset is named by time today and by weekday and time later', async () =>
 
 test('reads the failover settings of the supported schema', async () => {
   const config = (extra: object) => JSON.stringify({ schema: 1, mode: 'auto', carry_context: false, strategy: 'sequential', proactive_threshold: 0, ...extra })
-  expect(parseConfig(config({}))).toEqual({ mode: 'auto', carry_context: false, colors: { background: '', text: '', low: '', medium: '', high: '', border_active: '', border: '' } })
+  expect(parseConfig(config({}))).toEqual({ mode: 'auto', carry_context: false, ask_timeout_seconds: 0, continue_prompt: '', mod_autostart: false, colors: { background: '', text: '', low: '', medium: '', high: '', border_active: '', border: '' } })
   expect(parseConfig(config({ colors: { background: '#111', high: 5 } }))?.colors).toEqual({ background: '#111', text: '', low: '', medium: '', high: '', border_active: '', border: '' })
   expect(parseConfig(config({ schema: 2 }))).toBeNull()
   expect(parseConfig(config({ mode: 'sometimes' }))).toBeNull()
@@ -114,8 +115,8 @@ test('reads the failover settings of the supported schema', async () => {
 })
 
 test('the settings are described in a sentence', async () => {
-  expect(describeSettings({ mode: 'auto', carry_context: false, colors: NO_COLORS })).toBe('At a limit: auto (switches without asking). Conversation: started new.')
-  expect(describeSettings({ mode: 'ask', carry_context: true, colors: NO_COLORS })).toBe('At a limit: ask (asks in the terminal). Conversation: taken along.')
+  expect(describeSettings({ mode: 'auto', carry_context: false, ...DEFAULTS, colors: NO_COLORS })).toBe('At a limit: auto (switches without asking). Conversation: started new.')
+  expect(describeSettings({ mode: 'ask', carry_context: true, ...DEFAULTS, colors: NO_COLORS })).toBe('At a limit: ask (asks in the terminal). Conversation: taken along.')
 })
 
 test('a typed color is for the chosen slot unless it names its own', async () => {

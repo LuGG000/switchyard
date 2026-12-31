@@ -8,7 +8,6 @@
 package interactive
 
 import (
-	"bufio"
 	"context"
 	"errors"
 	"fmt"
@@ -24,6 +23,7 @@ import (
 	"github.com/LuGG000/switchyard/internal/hooks"
 	"github.com/LuGG000/switchyard/internal/launcher"
 	"github.com/LuGG000/switchyard/internal/profiles"
+	"github.com/LuGG000/switchyard/internal/question"
 	"github.com/LuGG000/switchyard/internal/selector"
 	"github.com/LuGG000/switchyard/internal/state"
 )
@@ -50,6 +50,12 @@ type Runner struct {
 	Thresholds selector.Thresholds
 	// ContinuePrompt is sent as the first message of a resumed conversation. Empty sends nothing.
 	ContinuePrompt string
+	// ID tells this run's sessions from those of other runs, see state.RunVar.
+	ID string
+	// AskTimeout is how long a question waits before it takes its default answer; zero waits.
+	AskTimeout time.Duration
+	// HasConversation reports whether the session has something to resume in p; nil assumes so.
+	HasConversation func(p profiles.Profile, sessionID string) bool
 	// Prepare records p as in use and returns the final claude arguments for it.
 	Prepare func(p profiles.Profile, args []string) ([]string, error)
 	// Reload, if set, returns the current config. It is read at every limit, so a
@@ -77,7 +83,6 @@ type Runner struct {
 	In  io.Reader
 	Out io.Writer
 
-	prompt *bufio.Reader
 	// how says how the switch being made came about, for the history.
 	how string
 }
@@ -86,7 +91,6 @@ type Runner struct {
 // ends by itself, 0 when the user quits at a question, and an error if no
 // profile is left in automatic mode.
 func (r *Runner) Run(ctx context.Context, start profiles.Profile, args []string) (int, error) {
-	r.prompt = bufio.NewReader(r.In)
 	current, attemptArgs := start, args
 	for {
 		req, answer, code, err := r.launch(ctx, current, attemptArgs)
@@ -101,14 +105,29 @@ func (r *Runner) Run(ctx context.Context, start profiles.Profile, args []string)
 			return 0, nil
 		}
 		r.record(current, *next, carry, *req)
-		current, attemptArgs = *next, args
-		if carry {
-			attemptArgs = launcher.ResumeArgs(args, req.SessionID)
-			if r.ContinuePrompt != "" {
-				attemptArgs = append(attemptArgs, r.ContinuePrompt)
-			}
-		}
+		current = *next
+		attemptArgs = r.restartArgs(current, args, carry, *req)
 	}
+}
+
+// restartArgs returns the arguments of a claude started after a switch: the options of the first
+// launch without its prompt, continuing the conversation if carry is set and there is one.
+func (r *Runner) restartArgs(next profiles.Profile, args []string, carry bool, req state.SwitchRequest) []string {
+	options := launcher.WithoutConversation(args)
+	if !carry {
+		return options
+	}
+	if req.SessionID != "" && r.HasConversation != nil && !r.HasConversation(next, req.SessionID) {
+		r.printf("switchyard: there is no conversation yet, starting a new one\n")
+		return options
+	}
+	resumed := launcher.ResumeArgs(options, req.SessionID)
+	// A handoff was asked for by the user, who is there to type; a limit is not.
+	if r.ContinuePrompt != "" && req.Reason != state.ReasonManual {
+		// The prompt goes first: after the options a variadic one would take it.
+		resumed = append([]string{r.ContinuePrompt}, resumed...)
+	}
+	return resumed
 }
 
 // outcome is what ended a launch: the switch request and, if the mod's buttons
@@ -168,7 +187,7 @@ func (r *Runner) watch(ctx context.Context, p profiles.Profile, since time.Time)
 		}
 		st, err := r.Store.Read()
 		req := st.SwitchRequest
-		if err != nil || req == nil || req.Profile != p.Name || req.RequestedAt.Before(since) {
+		if err != nil || req == nil || req.Profile != p.Name || req.RequestedAt.Before(since) || (req.Run != "" && req.Run != r.ID) {
 			continue
 		}
 		if req.Reason == state.ReasonThreshold && !r.hasAlternative(st, p) {
@@ -220,7 +239,11 @@ func (r *Runner) askMod(ctx context.Context, p profiles.Profile, req state.Switc
 	if len(options) == 0 {
 		return nil
 	}
-	asked := state.Decision{Profile: p.Name, Reason: req.Reason, Options: options, Carry: r.CarryContext, AskedAt: now.UTC(), ExpiresAt: now.Add(r.ModWait).UTC()}
+	wait := r.ModWait
+	if r.AskTimeout > 0 {
+		wait = r.AskTimeout
+	}
+	asked := state.Decision{Profile: p.Name, Reason: req.Reason, Options: options, Carry: r.CarryContext, AskedAt: now.UTC(), ExpiresAt: now.Add(wait).UTC(), Run: r.ID}
 	if err := r.Store.Update(func(st *state.State) error { st.Decision = &asked; return nil }); err != nil {
 		return nil
 	}
@@ -246,7 +269,13 @@ func (r *Runner) askMod(ctx context.Context, p profiles.Profile, req state.Switc
 		if st.Decision.Answer != nil {
 			return st.Decision.Answer
 		}
-		if !r.Now().Before(asked.ExpiresAt) || !r.modPresent(since) {
+		if !r.Now().Before(asked.ExpiresAt) {
+			if r.AskTimeout > 0 {
+				return &state.Answer{Action: state.ActionDefault}
+			}
+			return nil
+		}
+		if !r.modPresent(since) {
 			return nil
 		}
 	}
@@ -275,8 +304,9 @@ func (r *Runner) hasAlternative(st state.State, p profiles.Profile) bool {
 }
 
 // decide chooses the profile to continue with, and whether to carry the
-// conversation over. A nil profile means the user quit.
-func (r *Runner) decide(ctx context.Context, current profiles.Profile, req state.SwitchRequest) (*profiles.Profile, bool, error) {
+// conversation over. unanswered says the mod's buttons already waited out the question. A nil
+// profile means the user quit.
+func (r *Runner) decide(ctx context.Context, current profiles.Profile, req state.SwitchRequest, unanswered bool) (*profiles.Profile, bool, error) {
 	for {
 		next, err := selector.NextProfile(r.Store, r.Profiles, r.Strategy, r.Thresholds, current.Name, r.Now())
 		var locked *selector.AllLockedError
@@ -308,16 +338,37 @@ func (r *Runner) decide(ctx context.Context, current profiles.Profile, req state
 			}
 		}
 
-		answer, err := r.ask(ctx, current, req, next, locked)
-		if err != nil {
-			return nil, false, err
+		timeout := r.AskTimeout
+		// Without an answer a switch is automatic, so it has to be within the limits for those.
+		if locked == nil && breaker.Allowed(r.Store, r.Limits, r.Now()) != nil {
+			timeout = 0
+		}
+		var answer string
+		expired := unanswered && locked == nil && timeout > 0
+		unanswered = false
+		if !expired {
+			if answer, err = r.ask(ctx, current, req, next, locked, timeout); errors.Is(err, question.ErrTimeout) {
+				expired = true
+			} else if err != nil {
+				return nil, false, err
+			}
+		}
+		if expired {
+			answer = "w"
+			if locked == nil {
+				answer = r.defaultAnswer()
+				if err := breaker.Record(r.Store, r.Now()); err != nil {
+					return nil, false, err
+				}
+				r.printf("\nswitchyard: no answer, continuing with %s\n", next.Name)
+			}
 		}
 		switch answer {
 		case "y":
-			r.how = history.Asked
+			r.how = answeredHow(expired)
 			return &next, true, nil
 		case "f":
-			r.how = history.Asked
+			r.how = answeredHow(expired)
 			return &next, false, nil
 		case "w":
 			until := r.waitTarget(current, locked)
@@ -330,6 +381,14 @@ func (r *Runner) decide(ctx context.Context, current profiles.Profile, req state
 			return nil, false, nil
 		}
 	}
+}
+
+// answeredHow is the history's word for a switch after the question.
+func answeredHow(expired bool) string {
+	if expired {
+		return history.Auto
+	}
+	return history.Asked
 }
 
 // automatic reports whether a switch may happen without asking: the mode is auto and the
@@ -347,28 +406,22 @@ func (r *Runner) automatic() (bool, error) {
 
 // ask shows the situation and returns the answer: "y" switch and carry the
 // conversation, "f" switch with a new conversation, "w" wait, "q" quit. Without
-// a usable answer (end of input, unknown key) it returns "q".
-func (r *Runner) ask(ctx context.Context, current profiles.Profile, req state.SwitchRequest, next profiles.Profile, locked *selector.AllLockedError) (string, error) {
+// a usable answer (end of input, unknown key) it returns "q". With a positive
+// timeout and nobody typing it returns question.ErrTimeout.
+func (r *Runner) ask(ctx context.Context, current profiles.Profile, req state.SwitchRequest, next profiles.Profile, locked *selector.AllLockedError, timeout time.Duration) (string, error) {
 	r.printf("\nswitchyard: profile %s %s.\n", current.Name, describe(req.Reason))
 	if locked != nil {
-		r.printf("All profiles are at their limit; the first one is available again at %s.\n[w] wait  [q] quit: ",
-			locked.EarliestReset.Local().Format("15:04"))
+		r.printf("All profiles are at their limit; the first one is available again at %s.\n[w] wait  [q] quit%s: ",
+			locked.EarliestReset.Local().Format("15:04"), countdown("w", timeout))
 	} else {
 		r.printf("%s\n", ColdCacheHint)
-		r.printf("Switch to %s? [y] continue the conversation  [f] new conversation  [w] wait for %s  [q] quit (Enter = %s): ",
-			next.Name, current.Name, r.defaultAnswer())
+		r.printf("Switch to %s? [y] continue the conversation  [f] new conversation  [w] wait for %s  [q] quit (Enter = %s)%s: ",
+			next.Name, current.Name, r.defaultAnswer(), countdown(r.defaultAnswer(), timeout))
 	}
 
-	line := make(chan string, 1)
-	go func() {
-		s, _ := r.prompt.ReadString('\n')
-		line <- s
-	}()
-	var s string
-	select {
-	case <-ctx.Done():
-		return "", ctx.Err()
-	case s = <-line:
+	s, err := question.Read(ctx, r.In, r.Out, timeout)
+	if err != nil {
+		return "", err
 	}
 	answer := strings.ToLower(strings.TrimSpace(s))
 	if answer == "" && strings.HasSuffix(s, "\n") && locked == nil {
@@ -378,6 +431,14 @@ func (r *Runner) ask(ctx context.Context, current profiles.Profile, req state.Sw
 		return answer, nil
 	}
 	return "q", nil
+}
+
+// countdown tells what happens without an answer.
+func countdown(answer string, timeout time.Duration) string {
+	if timeout <= 0 {
+		return ""
+	}
+	return fmt.Sprintf(" [%s in %d s]", answer, int(timeout.Seconds()))
 }
 
 func (r *Runner) defaultAnswer() string {
@@ -442,7 +503,7 @@ func (r *Runner) next(ctx context.Context, current profiles.Profile, req state.S
 		r.how = history.Button
 		return next, carry, err
 	}
-	return r.decide(ctx, current, req)
+	return r.decide(ctx, current, req, answer != nil && answer.Action == state.ActionDefault)
 }
 
 // handoff follows a request to continue in a named profile. The user has
@@ -477,6 +538,7 @@ func (r *Runner) reload() {
 	r.Mode, r.Strategy, r.CarryContext, r.ContinuePrompt = cfg.Mode, cfg.Strategy, cfg.CarryContext, cfg.ContinuePrompt
 	r.Limits = breaker.FromConfig(cfg)
 	r.NotifyOn = cfg.Notify
+	r.AskTimeout = time.Duration(cfg.AskTimeout) * time.Second
 	r.Thresholds = selector.ThresholdsFromConfig(cfg)
 }
 

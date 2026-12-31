@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"os"
 	"slices"
 	"time"
 
@@ -53,7 +54,7 @@ func newDecisionCmd() *cobra.Command {
 				return err
 			}
 			report := decisionReport{Schema: decisionSchema}
-			if d := st.Decision; d != nil && d.Answer == nil && now.Before(d.ExpiresAt) {
+			if d := st.Decision; d != nil && d.Answer == nil && now.Before(d.ExpiresAt) && ownRun(d.Run) {
 				report.Pending = &pendingDecision{Profile: d.Profile, Reason: d.Reason, Options: d.Options, Carry: d.Carry, ExpiresAt: d.ExpiresAt}
 			}
 			if asJSON {
@@ -128,4 +129,11 @@ func newDecisionAnswerCmd() *cobra.Command {
 	cmd.Flags().BoolVar(&fresh, "fresh", false, "start a new conversation")
 	cmd.MarkFlagsMutuallyExclusive("resume", "fresh")
 	return cmd
+}
+
+// ownRun reports whether a question of run belongs to the caller: inside a session only those of
+// its own run do, outside of one all do.
+func ownRun(run string) bool {
+	own := os.Getenv(state.RunVar)
+	return own == "" || run == "" || run == own
 }

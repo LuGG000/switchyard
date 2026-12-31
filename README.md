@@ -42,6 +42,20 @@ switchyard mod install                 # optional: the /switchyard pane inside c
 ```
 
 What happens at a limit is set with `switchyard config set mode ask|auto` (see [Configuration](#configuration)).
+In `ask` mode the question continues by itself after 30 seconds, so a run left alone goes on in the next account.
+
+To never be asked and let claude go on working after a switch:
+
+```
+switchyard config set mode auto
+switchyard config set continue_prompt "Continue where you left off."
+switchyard config set min_switch_interval_minutes 0   # optional: no pause between automatic switches
+```
+
+**Account notice:** Claude Code asks before a conversation continues under another account, because its history
+is then sent with that account. Continuing in another account is what switchyard does, so it turns the question
+off (`CLAUDE_CODE_DISABLE_ACCOUNT_DIALOG=1`) for the claude it starts. If your profiles belong to different
+organizations, set `CLAUDE_CODE_DISABLE_ACCOUNT_DIALOG=0` to keep the question.
 
 ## Install
 
@@ -187,6 +201,9 @@ one setting and a running session picks it up at its next limit.
 | --- | --- | --- |
 | `mode` | `ask` (default), `auto` | at a limit, ask what to do (in the terminal or with the mod's buttons) or switch at once |
 | `carry_context` | `true` (default), `false` | continue the conversation in the next profile |
+| `ask_timeout_seconds` | `30` (default), `0` = wait | the question takes its default answer after this long (typing stops the countdown on Windows) |
+| `continue_prompt` | text or empty (default) | sent after a switch at a limit or threshold, so claude goes on by itself |
+| `mod_autostart` | `true`, `false` (default) | open the mod's pane when claude starts |
 | `strategy` | `sequential` (default), `most-headroom`, `round-robin` | how the next profile is chosen |
 | `proactive_threshold` | `0` (off) to `100` | five-hour usage in percent at which to switch: 50 uses half of a window, 90 keeps 10% left |
 | `proactive_threshold_weekly` | `0` (off) to `100` | the same for the seven-day window |

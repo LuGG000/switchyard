@@ -1,6 +1,7 @@
 package main
 
 import (
+	"os"
 	"path/filepath"
 	"time"
 
@@ -9,6 +10,7 @@ import (
 	"github.com/LuGG000/switchyard/internal/config"
 	"github.com/LuGG000/switchyard/internal/hooks"
 	"github.com/LuGG000/switchyard/internal/profiles"
+	"github.com/LuGG000/switchyard/internal/state"
 )
 
 // newHookCmd returns the commands claude calls back; they are not meant to be run by hand.
@@ -66,7 +68,7 @@ func newHookHandler(profileName string) (*hooks.Handler, error) {
 	if err != nil {
 		return nil, err
 	}
-	h := &hooks.Handler{Store: store, Profile: p.Name, ProfileDir: p.Dir, Now: time.Now}
+	h := &hooks.Handler{Store: store, Profile: p.Name, Run: os.Getenv(state.RunVar), ProfileDir: p.Dir, Now: time.Now}
 	// A broken config must not break claude's status line; it only drops the threshold and the mode.
 	if cfg, err := loadConfig(); err == nil {
 		h.Threshold, h.ThresholdWeekly, h.Mode = cfg.ProactiveThreshold, cfg.ProactiveThresholdWeekly, cfg.Mode

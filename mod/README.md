@@ -15,9 +15,12 @@ One command, `/switchyard`, opens a pane with two pages:
   ![Overview](../docs/images/mod-overview.png)
 - **At a limit** (mode ask): the pane opens by itself with the question as buttons: continue in an
   account, start a new conversation there, or stay. claude keeps running while you choose; after
-  two minutes without an answer, or without the mod, the terminal asks as before.
+  `ask_timeout_seconds` (30) without an answer the session continues in the next account; with `0` the pane waits
+  two minutes and then the terminal asks.
 
   ![At a limit](../docs/images/mod-limit.png)
+- **At start:** `/switchyard autostart on` (or **show** in the pane) opens the pane whenever claude starts, `off`
+  stops that.
 - **Update:** a toast mentions a newer switchyard release once per session; the overview shows an **Update available** block
   with an **Update now** button. It installs in the background; your claude session keeps running.
 - **Style:** palettes (theme, dark, light), a preview of the usage colors, a list of every color with its current value, and an editor for

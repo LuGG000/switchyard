@@ -144,7 +144,15 @@ export function parseConfig(stdout: string): Settings | null {
     return null
   }
 
-  return { mode: report.mode, carry_context: report.carry_context, colors: parseColors(report.colors) }
+  // An older switchyard does not report the last three.
+  return {
+    mode: report.mode,
+    carry_context: report.carry_context,
+    ask_timeout_seconds: typeof report.ask_timeout_seconds === 'number' ? report.ask_timeout_seconds : 0,
+    continue_prompt: typeof report.continue_prompt === 'string' ? report.continue_prompt : '',
+    mod_autostart: report.mod_autostart === true,
+    colors: parseColors(report.colors),
+  }
 }
 
 /** The settings in a sentence, for `/failover`. */
@@ -179,12 +187,14 @@ export type Command =
   /** `mode: null` shows the current setting. */
   | { kind: 'mode'; mode: 'auto' | 'ask' | null }
   | { kind: 'update' }
+  | { kind: 'autostart'; on: boolean }
   | { kind: 'help' }
 
 export const USAGE = [
   'Usage: /switchyard [style]',
   '       /switchyard switch <account> [resume|fresh]',
   '       /switchyard mode [auto|ask]',
+  '       /switchyard autostart <on|off>',
   '       /switchyard update',
 ].join('\n')
 
@@ -199,6 +209,8 @@ export function parseCommand(args: string): Command {
       return rest.length === 0 ? { kind: 'open', page: 'style' } : { kind: 'help' }
     case 'update':
       return rest.length === 0 ? { kind: 'update' } : { kind: 'help' }
+    case 'autostart':
+      return rest.length === 1 && (arg === 'on' || arg === 'off') ? { kind: 'autostart', on: arg === 'on' } : { kind: 'help' }
     case 'mode':
       if (rest.length === 0) {
         return { kind: 'mode', mode: null }

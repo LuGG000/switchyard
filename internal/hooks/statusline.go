@@ -22,6 +22,8 @@ const maxInput = 1 << 20
 type Handler struct {
 	Store   *state.Store
 	Profile string
+	// Run names the switchyard run that started the session, see state.RunVar.
+	Run string
 	// ProfileDir is the profile's claude config dir; the user's statusLine is read from it.
 	ProfileDir string
 	// Mode is the failover mode (auto or ask); the status line names it.
@@ -78,6 +80,7 @@ func (h *Handler) Statusline(in io.Reader, out io.Writer) error {
 					Reason:      state.ReasonThreshold,
 					SessionID:   input.SessionID,
 					RequestedAt: now.UTC(),
+					Run:         h.Run,
 				}
 			}
 			return nil

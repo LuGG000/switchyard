@@ -63,8 +63,14 @@ min_switch_interval_minutes <n>` or `max_auto_switches_per_day <n>` (0 = off).
 - Install it with `switchyard mod install`, then start claude through `switchyard run` and open `/switchyard`.
   A claude started directly has no failover and no mod data.
 - The mod needs a Claude Code version with mod support (tested with 2.1.296).
-- At a limit the question is asked in the mod for two minutes; without an answer, or when no mod is running,
-  switchyard asks in the terminal. Failover works without the mod.
+- At a limit the question is asked in the mod for `ask_timeout_seconds` and then the session continues by
+  itself. With `0` it waits two minutes and asks in the terminal, as it does when no mod is running. Failover
+  works without the mod.
+
+## The terminal looks garbled after a switch
+
+Update to switchyard 0.5.0 or newer: it restores the terminal after ending claude. In a terminal that is already
+garbled, close the tab and open a new one.
 
 ## `add --existing` cannot confirm the login (macOS)
 

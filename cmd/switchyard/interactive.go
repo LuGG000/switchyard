@@ -2,6 +2,8 @@ package main
 
 import (
 	"os"
+	"path/filepath"
+	"strconv"
 	"time"
 
 	"github.com/spf13/cobra"
@@ -38,10 +40,14 @@ func runInteractive(cmd *cobra.Command, m *profiles.Manager, store *state.Store,
 	if err != nil {
 		return err
 	}
+	id := strconv.Itoa(os.Getpid())
 	r := &interactive.Runner{
+		ID:              id,
+		AskTimeout:      time.Duration(cfg.AskTimeout) * time.Second,
+		HasConversation: hasConversation,
 		Launcher: launcher.Launcher{
 			Claude:  m.Claude,
-			Environ: os.Environ(),
+			Environ: append(os.Environ(), state.RunVar+"="+id),
 			Stdin:   cmd.InOrStdin(),
 			Stdout:  cmd.OutOrStdout(),
 			Stderr:  cmd.ErrOrStderr(),
@@ -77,4 +83,20 @@ func runInteractive(cmd *cobra.Command, m *profiles.Manager, store *state.Store,
 		return exitError{code: code}
 	}
 	return nil
+}
+
+// hasConversation reports whether claude saved the session: it writes the transcript with the first
+// message, and resuming a session without one fails. Unreadable projects count as saved.
+func hasConversation(p profiles.Profile, sessionID string) bool {
+	projects := filepath.Join(p.Dir, "projects")
+	entries, err := os.ReadDir(projects)
+	if err != nil {
+		return true
+	}
+	for _, e := range entries {
+		if _, err := os.Stat(filepath.Join(projects, e.Name(), sessionID+".jsonl")); err == nil {
+			return true
+		}
+	}
+	return false
 }

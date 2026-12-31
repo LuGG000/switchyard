@@ -27,6 +27,12 @@ export type Colors = {
 export type Settings = {
   mode: 'auto' | 'ask'
   carry_context: boolean
+  /** Seconds the question at a limit waits before it takes its default; 0 waits for the user. */
+  ask_timeout_seconds: number
+  /** Sent after a switch at a limit; empty sends nothing. */
+  continue_prompt: string
+  /** Whether the pane opens when claude starts. */
+  mod_autostart: boolean
   colors: Colors
 }
 

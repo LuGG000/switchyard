@@ -25,3 +25,18 @@ func saveTerminal() func() {
 		}
 	}
 }
+
+// enableEscapes turns on virtual terminal processing for f and reports whether f is a console.
+func enableEscapes(f *os.File) bool {
+	handle := windows.Handle(f.Fd())
+	var mode uint32
+	if windows.GetConsoleMode(handle, &mode) != nil {
+		return false
+	}
+	return windows.SetConsoleMode(handle, mode|windows.ENABLE_PROCESSED_OUTPUT|windows.ENABLE_VIRTUAL_TERMINAL_PROCESSING) == nil
+}
+
+// discardInput drops pending console input, such as mouse reports meant for the ended claude.
+func discardInput() {
+	_ = windows.FlushConsoleInputBuffer(windows.Handle(os.Stdin.Fd()))
+}

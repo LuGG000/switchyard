@@ -35,6 +35,7 @@ func (h *Handler) StopFailure(in io.Reader) error {
 			Reason:      state.ReasonRateLimit,
 			SessionID:   input.SessionID,
 			RequestedAt: now,
+			Run:         h.Run,
 		}
 		return nil
 	})

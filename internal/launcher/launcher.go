@@ -67,10 +67,14 @@ func (l *Launcher) Run(ctx context.Context, p profiles.Profile, args []string) (
 		case <-interrupts:
 			// Swallow: claude received the same signal.
 		case <-l.Stop:
-			return exitCode(l.stop(cmd.Process, done))
+			err := l.stop(cmd.Process, done)
+			resetTerminal(l.Stdout)
+			return exitCode(err)
 		case <-ctx.Done():
 			_ = cmd.Process.Kill()
-			return exitCode(<-done)
+			err := <-done
+			resetTerminal(l.Stdout)
+			return exitCode(err)
 		}
 	}
 }
