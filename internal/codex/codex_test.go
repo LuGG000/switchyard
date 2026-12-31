@@ -134,7 +134,7 @@ func run(t *testing.T, cfg config.Config, aFull func(read int) bool, args ...str
 
 func TestRun(t *testing.T) {
 	cfg := config.Default()
-	cfg.ContinuePrompt = "go"
+	cfg.Mode, cfg.ContinuePrompt = config.ModeAsk, "go"
 	afterRun := func(read int) bool { return read > 1 }
 	tests := []struct {
 		name  string

@@ -82,25 +82,21 @@ func TestUnansweredButtonsContinueWithoutTheTerminal(t *testing.T) {
 
 func TestRestartArgs(t *testing.T) {
 	first := []string{"--continue", "--model", "haiku", "fix the bug"}
-	limit := state.SwitchRequest{SessionID: "s1", Reason: state.ReasonRateLimit}
-	manual := state.SwitchRequest{SessionID: "s1", Reason: state.ReasonManual}
 	tests := []struct {
 		name   string
 		carry  bool
-		req    state.SwitchRequest
 		exists bool
 		want   []string
 	}{
-		{"new conversation", false, limit, true, []string{"--model", "haiku"}},
-		{"carried after a limit", true, limit, true, []string{"go on", "--resume", "s1", "--model", "haiku"}},
-		{"carried by hand", true, manual, true, []string{"--resume", "s1", "--model", "haiku"}},
-		{"nothing to carry yet", true, manual, false, []string{"--model", "haiku"}},
+		{"new conversation", false, true, []string{"--model", "haiku"}},
+		{"carried", true, true, []string{"go on", "--resume", "s1", "--model", "haiku"}},
+		{"nothing to carry yet", true, false, []string{"--model", "haiku"}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			r := &Runner{Out: io.Discard, ContinuePrompt: "go on",
 				HasConversation: func(profiles.Profile, string) bool { return tt.exists }}
-			if got := r.restartArgs(profiles.Profile{}, first, tt.carry, tt.req); !slices.Equal(got, tt.want) {
+			if got := r.restartArgs(profiles.Profile{}, first, tt.carry, "s1"); !slices.Equal(got, tt.want) {
 				t.Errorf("got %v, want %v", got, tt.want)
 			}
 		})

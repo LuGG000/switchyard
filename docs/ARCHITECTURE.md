@@ -38,7 +38,7 @@ the hooks reach the launcher through the state file (see Decisions).
 
 | Key | Default | Meaning |
 | --- | --- | --- |
-| `mode` | `ask` | `ask` or `auto` failover (headless runs are always automatic) |
+| `mode` | `auto` | `ask` or `auto` failover (headless runs are always automatic) |
 | `carry_context` | `true` | continue the current conversation when switching |
 | `strategy` | `sequential` | `sequential`, `most-headroom`, `round-robin` |
 | `continue_prompt` | empty | sent as the first message of a resumed session |
@@ -285,8 +285,8 @@ asks through buttons and keeps claude running meanwhile:
 - Interactive: in `auto` mode, `decide` asks the breaker; over a limit it prints why and asks like `ask` mode, and the
   mod's buttons are used if a mod is present. Headless cannot ask: the run stops after marking the profile limited and
   returns a `*breaker.TrippedError`, which `main` maps to exit code 76 (75 stays for "every profile at its limit").
-- The defaults (10 minutes, 6 per day) also apply to config files that do not mention the keys. The limit is a
-  calmer pattern, not a guarantee about how a provider sees accounts; the README says so.
+- Both limits are off by default, so that chained accounts never stop at a question; cooldowns already keep a
+  limited profile from being chosen again before its reset. A limit is a calmer pattern, not a guarantee about how a provider sees accounts; the README says so.
 - Tested with unit tests of the arithmetic and of both runners against `fakeclaude`; not tried with a real limit (#1).
 
 ## Waiting for the first reset

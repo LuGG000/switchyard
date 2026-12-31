@@ -19,7 +19,8 @@ func TestWriteWatchShowsStatusSettingsAndSwitches(t *testing.T) {
 	}}
 	st := state.State{AutoSwitches: []time.Time{now.Add(-2 * time.Minute), now.Add(-30 * time.Hour)}}
 	cfg := config.Default()
-	cfg.ProactiveThreshold = 90
+	cfg.Mode, cfg.ProactiveThreshold = config.ModeAsk, 90
+	cfg.MinSwitchInterval, cfg.MaxAutoSwitches = 10, 6
 	recent := []history.Entry{{Time: now.Add(-2 * time.Minute), From: "zweit", To: "main", Reason: "rate_limit", How: history.Auto, Carry: true}}
 
 	var out bytes.Buffer

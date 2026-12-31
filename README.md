@@ -42,14 +42,14 @@ switchyard mod install                 # optional: the /switchyard pane inside c
 ```
 
 What happens at a limit is set with `switchyard config set mode ask|auto` (see [Configuration](#configuration)).
-In `ask` mode the question continues by itself after 30 seconds, so a run left alone goes on in the next account.
-
-To never be asked and let claude go on working after a switch:
+By default nothing is asked: at a limit the next account takes the conversation over and claude goes on working, through
+as many accounts as you have. A `config.toml` written by an earlier version keeps its old values; to get this behavior:
 
 ```
 switchyard config set mode auto
 switchyard config set continue_prompt "Continue where you left off."
-switchyard config set min_switch_interval_minutes 0   # optional: no pause between automatic switches
+switchyard config set min_switch_interval_minutes 0
+switchyard config set max_auto_switches_per_day 0
 ```
 
 **Account notice:** Claude Code asks before a conversation continues under another account, because its history
@@ -199,16 +199,16 @@ one setting and a running session picks it up at its next limit.
 
 | Key | Values | Meaning |
 | --- | --- | --- |
-| `mode` | `ask` (default), `auto` | at a limit, ask what to do (in the terminal or with the mod's buttons) or switch at once |
+| `mode` | `auto` (default), `ask` | at a limit, switch at once, or ask what to do (in the terminal or with the mod's buttons) |
 | `carry_context` | `true` (default), `false` | continue the conversation in the next profile |
 | `ask_timeout_seconds` | `30` (default), `0` = wait | the question takes its default answer after this long (typing stops the countdown on Windows) |
-| `continue_prompt` | text or empty (default) | sent after a switch at a limit or threshold, so claude goes on by itself |
+| `continue_prompt` | text (default `Continue where you left off.`) or empty | sent after a switch that takes the conversation along, so claude goes on by itself |
 | `mod_autostart` | `true`, `false` (default) | open the mod's pane when claude starts |
 | `strategy` | `sequential` (default), `most-headroom`, `round-robin` | how the next profile is chosen |
 | `proactive_threshold` | `0` (off) to `100` | five-hour usage in percent at which to switch: 50 uses half of a window, 90 keeps 10% left |
 | `proactive_threshold_weekly` | `0` (off) to `100` | the same for the seven-day window |
-| `min_switch_interval_minutes` | `10` (default), `0` = off | minutes that must pass after an automatic switch before the next; until then it asks instead |
-| `max_auto_switches_per_day` | `6` (default), `0` = off | most automatic switches in 24 hours; over that it asks instead |
+| `min_switch_interval_minutes` | minutes, `0` = off (default) | minutes that must pass after an automatic switch before the next; until then it asks instead |
+| `max_auto_switches_per_day` | number, `0` = off (default) | most automatic switches in 24 hours; over that it asks instead |
 | `update_check` | `true` (default), `false` | mention a newer release after `status`, `list` and `doctor` |
 | `notify` | `true` (default), `false` | desktop notification when a session waits for a reset and when the wait is over (Windows toast, `notify-send`, `osascript`) |
 | `color_*` | color or empty | colors of the mod pane, see [mod/README.md](mod/README.md) |
@@ -223,12 +223,12 @@ limits below.
 
 ### Cautious switching
 
-Two nearly empty accounts could otherwise alternate every few minutes. Automatic switches (`mode = auto`,
-the threshold, and every headless failover) are therefore limited: after one, the next must wait
+Automatic switches (`mode = auto`, the threshold, and every headless failover) can be limited, both off by default:
+after one, the next must wait
 `min_switch_interval_minutes`, and there are at most `max_auto_switches_per_day` in 24 hours. Over a limit,
 `auto` asks like `ask` mode (in the terminal or with the mod's buttons), and a headless run stops with exit
 code `76` and says when switching is allowed again. A switch you choose yourself (an answer, a mod button,
-`handoff`) is never blocked and not counted. Set a limit to `0` to turn it off. This makes the switching
+`handoff`) is never blocked and not counted. Turning the limits on makes the switching
 pattern calmer and keeps unattended runs bounded; it is no guarantee about how a provider treats accounts.
 
 ## Updates

@@ -21,12 +21,11 @@ const (
 	ModeAuto = "auto"
 )
 
-// Defaults of the limits on automatic switches.
-const (
-	DefaultMinSwitchInterval = 10
-	DefaultMaxAutoSwitches   = 6
-	DefaultAskTimeout        = 30
-)
+// DefaultAskTimeout is the seconds the question of mode ask waits.
+const DefaultAskTimeout = 30
+
+// DefaultContinuePrompt makes claude go on by itself after a switch.
+const DefaultContinuePrompt = "Continue where you left off."
 
 // Profile selection strategies.
 const (
@@ -88,15 +87,14 @@ type Config struct {
 // Default returns the configuration used when no file exists.
 func Default() Config {
 	return Config{
-		Mode:              ModeAsk,
-		CarryContext:      true,
-		UpdateCheck:       true,
-		Notify:            true,
-		MinSwitchInterval: DefaultMinSwitchInterval,
-		MaxAutoSwitches:   DefaultMaxAutoSwitches,
-		AskTimeout:        DefaultAskTimeout,
-		Strategy:          StrategySequential,
-		Link:              []string{"projects", "settings.json", "CLAUDE.md", "skills", "agents", "commands", "plugins"},
+		Mode:           ModeAuto,
+		CarryContext:   true,
+		UpdateCheck:    true,
+		Notify:         true,
+		ContinuePrompt: DefaultContinuePrompt,
+		AskTimeout:     DefaultAskTimeout,
+		Strategy:       StrategySequential,
+		Link:           []string{"projects", "settings.json", "CLAUDE.md", "skills", "agents", "commands", "plugins"},
 	}
 }
 

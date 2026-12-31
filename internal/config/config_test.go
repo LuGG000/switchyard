@@ -21,7 +21,7 @@ func TestLoadMissingFileReturnsDefaults(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if cfg.Mode != ModeAsk || !cfg.CarryContext || cfg.Strategy != StrategySequential {
+	if cfg.Mode != ModeAuto || cfg.ContinuePrompt != DefaultContinuePrompt || !cfg.CarryContext || cfg.Strategy != StrategySequential {
 		t.Errorf("unexpected defaults: %+v", cfg)
 	}
 }
@@ -285,13 +285,13 @@ func TestUpdateCheckIsOnByDefaultAndCanBeTurnedOff(t *testing.T) {
 	}
 }
 
-func TestSwitchLimitsDefaultToModerateAndCanBeChanged(t *testing.T) {
+func TestSwitchLimitsAreOffByDefaultAndCanBeChanged(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "config.toml")
 	got, err := Load(path)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got.MinSwitchInterval != DefaultMinSwitchInterval || got.MaxAutoSwitches != DefaultMaxAutoSwitches {
+	if got.MinSwitchInterval != 0 || got.MaxAutoSwitches != 0 {
 		t.Fatalf("defaults = %d minutes, %d per day", got.MinSwitchInterval, got.MaxAutoSwitches)
 	}
 

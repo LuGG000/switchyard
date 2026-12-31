@@ -106,24 +106,23 @@ func (r *Runner) Run(ctx context.Context, start profiles.Profile, args []string)
 		}
 		r.record(current, *next, carry, *req)
 		current = *next
-		attemptArgs = r.restartArgs(current, args, carry, *req)
+		attemptArgs = r.restartArgs(current, args, carry, req.SessionID)
 	}
 }
 
 // restartArgs returns the arguments of a claude started after a switch: the options of the first
 // launch without its prompt, continuing the conversation if carry is set and there is one.
-func (r *Runner) restartArgs(next profiles.Profile, args []string, carry bool, req state.SwitchRequest) []string {
+func (r *Runner) restartArgs(next profiles.Profile, args []string, carry bool, sessionID string) []string {
 	options := launcher.WithoutConversation(args)
 	if !carry {
 		return options
 	}
-	if req.SessionID != "" && r.HasConversation != nil && !r.HasConversation(next, req.SessionID) {
+	if sessionID != "" && r.HasConversation != nil && !r.HasConversation(next, sessionID) {
 		r.printf("switchyard: there is no conversation yet, starting a new one\n")
 		return options
 	}
-	resumed := launcher.ResumeArgs(options, req.SessionID)
-	// A handoff was asked for by the user, who is there to type; a limit is not.
-	if r.ContinuePrompt != "" && req.Reason != state.ReasonManual {
+	resumed := launcher.ResumeArgs(options, sessionID)
+	if r.ContinuePrompt != "" {
 		// The prompt goes first: after the options a variadic one would take it.
 		resumed = append([]string{r.ContinuePrompt}, resumed...)
 	}
