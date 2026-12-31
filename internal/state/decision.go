@@ -12,6 +12,8 @@ const (
 	ActionSwitch = "switch"
 	// ActionStay keeps the session in the limited profile and does nothing.
 	ActionStay = "stay"
+	// ActionDefault means nobody answered in time; the launcher sets it, not the mod.
+	ActionDefault = "default"
 )
 
 // Decision is a question the launcher puts to the mod while claude keeps
@@ -29,6 +31,8 @@ type Decision struct {
 	ExpiresAt time.Time `json:"expires_at"`
 	// Answer is set by the mod; the launcher clears the decision after reading it.
 	Answer *Answer `json:"answer,omitempty"`
+	// Run names the switchyard run that asks; only its session shows the question.
+	Run string `json:"run,omitempty"`
 }
 
 // Answer is the choice made in the mod.

@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 	"text/tabwriter"
 	"time"
 
@@ -17,6 +18,7 @@ import (
 	"github.com/LuGG000/switchyard/internal/launcher"
 	"github.com/LuGG000/switchyard/internal/linker"
 	"github.com/LuGG000/switchyard/internal/profiles"
+	"github.com/LuGG000/switchyard/internal/question"
 )
 
 const (
@@ -193,8 +195,8 @@ func runCodex(cmd *cobra.Command, profileName string, args []string) error {
 			_, _ = linkCodex(p)
 			return markUsed(store, p)
 		},
-		Ask: func(_, to string) bool {
-			return confirm(cmd, fmt.Sprintf("Continue this session with profile %s?", to))
+		Ask: func(_, to string, timeout time.Duration) (bool, bool) {
+			return askSwitch(cmd, to, timeout)
 		},
 		Poll:   codexPoll,
 		Now:    time.Now,
@@ -287,4 +289,25 @@ func newCodexRemoveCmd() *cobra.Command {
 	}
 	cmd.Flags().BoolVarP(&yes, "yes", "y", false, "remove without asking")
 	return cmd
+}
+
+// askSwitch asks whether to continue in profile to; Enter and, with a timeout, no answer mean yes.
+// Without a terminal there is nobody to ask and nothing happens.
+func askSwitch(cmd *cobra.Command, to string, timeout time.Duration) (yes, expired bool) {
+	in, ok := cmd.InOrStdin().(*os.File)
+	if !ok || !isTerminal(in) {
+		return false, false
+	}
+	hint := ""
+	if timeout > 0 {
+		hint = fmt.Sprintf(" [yes in %d s]", int(timeout.Seconds()))
+	}
+	printf(cmd, "Continue this session with profile %s? [Y/n]%s ", to, hint)
+	line, err := question.Read(cmd.Context(), in, cmd.OutOrStdout(), timeout)
+	if errors.Is(err, question.ErrTimeout) {
+		printf(cmd, "\n")
+		return true, true
+	}
+	answer := strings.ToLower(strings.TrimSpace(line))
+	return err == nil && strings.HasSuffix(line, "\n") && (answer == "" || answer == "y" || answer == "yes"), false
 }

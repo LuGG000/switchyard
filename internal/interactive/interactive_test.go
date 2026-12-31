@@ -90,6 +90,7 @@ func newFixture(t *testing.T, configToml string, names ...string) *fixture {
 			Environ: append(os.Environ(),
 				"SWITCHYARD_DATA_DIR="+root,
 				"SWITCHYARD_CONFIG_DIR="+configDir,
+				state.RunVar+"=",
 				"FAKE_LIMIT_DIR=limited",
 				"FAKE_THRESHOLD_DIR=thr"),
 			Stdout: f.stdout,
@@ -137,8 +138,7 @@ func (f *fixture) run(t *testing.T, args ...string) (int, error) {
 	return f.runner.Run(ctx, f.runner.Profiles[0], args)
 }
 
-// resumed reports whether args resume the fake session, and whether the
-// conversation was continued with the given prompt as the last argument.
+// resumed reports whether args resume the fake session.
 func resumed(args []string) bool {
 	i := slices.Index(args, "--resume")
 	return i >= 0 && i+1 < len(args) && args[i+1] == "fake-session"
@@ -153,7 +153,7 @@ func TestAutoSwitchOnLimitCarriesContext(t *testing.T) {
 		t.Fatalf("Run = %d, %v", code, err)
 	}
 	args, dir := f.lastReport(t)
-	if !resumed(args) || args[len(args)-1] != "please continue" || !slices.Contains(args, "haiku") {
+	if !resumed(args) || !slices.Contains(args, "please continue") || !slices.Contains(args, "haiku") {
 		t.Errorf("args of the second launch = %v", args)
 	}
 	if dir != f.runner.Profiles[1].Dir {

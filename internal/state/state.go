@@ -65,7 +65,12 @@ type SwitchRequest struct {
 	// Carry says whether to resume the conversation; nil leaves it to carry_context.
 	Carry       *bool     `json:"carry,omitempty"`
 	RequestedAt time.Time `json:"requested_at"`
+	// Run names the switchyard run that started the session; empty means any run of the profile.
+	Run string `json:"run,omitempty"`
 }
+
+// RunVar is the variable that tells the processes of a session which switchyard run started it.
+const RunVar = "SWITCHYARD_RUN"
 
 // State is the content of state.json.
 type State struct {

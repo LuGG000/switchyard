@@ -2,11 +2,14 @@ package main
 
 import (
 	"fmt"
+	"os"
 	"path/filepath"
+	"strings"
 	"time"
 
 	"github.com/spf13/cobra"
 
+	"github.com/LuGG000/switchyard/internal/claudeenv"
 	"github.com/LuGG000/switchyard/internal/config"
 	"github.com/LuGG000/switchyard/internal/profiles"
 	"github.com/LuGG000/switchyard/internal/state"
@@ -18,8 +21,8 @@ func newHandoffCmd() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "handoff <name>",
 		Short: "Ask the running session to continue in another profile",
-		Long: "Ask the switchyard session that runs the active profile to end claude and continue in\n" +
-			"the named profile, without asking. It only has an effect while claude was started with\n" +
+		Long: "Ask a switchyard session to end claude and continue in the named profile: the session\n" +
+			"this command runs in, else the one of the active profile, without asking. It only has an effect while claude was started with\n" +
 			"switchyard run or switch. --resume continues the conversation in the new profile (name\n" +
 			"its session with --session, else the most recent one of the directory), --fresh starts\n" +
 			"a new one; without either, carry_context from the config decides.",
@@ -47,20 +50,26 @@ func newHandoffCmd() *cobra.Command {
 			if resume || fresh {
 				carry = resume
 			}
+			own := sessionProfile(m.Root)
 			err = store.Update(func(st *state.State) error {
-				if st.Active == "" {
+				current := own
+				if current == "" {
+					current = st.Active
+				}
+				if current == "" {
 					return fmt.Errorf("no profile is active; there is no session to hand off")
 				}
-				if st.Active == target.Name {
+				if current == target.Name {
 					return fmt.Errorf("%s is already the active profile", target.Name)
 				}
 				st.SwitchRequest = &state.SwitchRequest{
-					Profile:     st.Active,
+					Profile:     current,
 					Reason:      state.ReasonManual,
 					SessionID:   sessionID,
 					Target:      target.Name,
 					Carry:       &carry,
 					RequestedAt: time.Now().UTC(),
+					Run:         os.Getenv(state.RunVar),
 				}
 				return nil
 			})
@@ -76,4 +85,14 @@ func newHandoffCmd() *cobra.Command {
 	cmd.Flags().StringVar(&sessionID, "session", "", "ID of the session to continue (default: the most recent one)")
 	cmd.MarkFlagsMutuallyExclusive("resume", "fresh")
 	return cmd
+}
+
+// sessionProfile is the profile of the claude session this command runs in, such as for the mod;
+// empty outside of one. With two sessions open the active profile is only the newest one's.
+func sessionProfile(root string) string {
+	dir := os.Getenv(claudeenv.ConfigDirVar)
+	if dir == "" || !strings.EqualFold(filepath.Clean(filepath.Dir(dir)), filepath.Clean(root)) {
+		return ""
+	}
+	return filepath.Base(dir)
 }

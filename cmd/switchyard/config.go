@@ -25,6 +25,9 @@ type configReport struct {
 	MaxAutoSwitches    int           `json:"max_auto_switches_per_day"`
 	UpdateCheck        bool          `json:"update_check"`
 	Notify             bool          `json:"notify"`
+	AskTimeout         int           `json:"ask_timeout_seconds"`
+	ContinuePrompt     string        `json:"continue_prompt"`
+	ModAutostart       bool          `json:"mod_autostart"`
 	Colors             config.Colors `json:"colors"`
 }
 
@@ -43,7 +46,10 @@ func newConfigCmd() *cobra.Command {
 			"  min_switch_interval_minutes  minutes between two automatic switches, 0 = off\n" +
 			"  max_auto_switches_per_day    most automatic switches in 24 hours, 0 = off\n" +
 			"  update_check         mention a newer release once a day (status, list, doctor)\n" +
-			"  notify               desktop notification when a session waits for a reset and when the wait is over\n\n" +
+			"  notify               desktop notification when a session waits for a reset and when the wait is over\n" +
+			"  ask_timeout_seconds  the question takes its default answer after this long, 0 = wait for you\n" +
+			"  continue_prompt      sent after a switch at a limit, so claude goes on by itself; empty = off\n" +
+			"  mod_autostart        open the mod's pane when claude starts\n\n" +
 			"Change one with: switchyard config set <key> <value>. A running session picks the\n" +
 			"change up at its next limit.",
 		Args: cobra.NoArgs,
@@ -63,6 +69,9 @@ func newConfigCmd() *cobra.Command {
 				MaxAutoSwitches:    cfg.MaxAutoSwitches,
 				UpdateCheck:        cfg.UpdateCheck,
 				Notify:             cfg.Notify,
+				AskTimeout:         cfg.AskTimeout,
+				ContinuePrompt:     cfg.ContinuePrompt,
+				ModAutostart:       cfg.ModAutostart,
 				Colors:             cfg.Palette(),
 			}
 			if asJSON {
@@ -80,6 +89,9 @@ func newConfigCmd() *cobra.Command {
 			printf(cmd, "%-28s %s\n", config.KeyProactiveThresholdWeekly, strconv.Itoa(report.ProactiveWeekly))
 			printf(cmd, "%-28s %s\n", config.KeyMinSwitchInterval, strconv.Itoa(report.MinSwitchInterval))
 			printf(cmd, "%-28s %s\n", config.KeyMaxAutoSwitches, strconv.Itoa(report.MaxAutoSwitches))
+			printf(cmd, "%-28s %d\n", config.KeyAskTimeout, report.AskTimeout)
+			printf(cmd, "%-28s %q\n", config.KeyContinuePrompt, report.ContinuePrompt)
+			printf(cmd, "%-28s %t\n", config.KeyModAutostart, report.ModAutostart)
 			colors := report.Colors
 			for _, kv := range [][2]string{
 				{config.KeyColorBackground, colors.Background}, {config.KeyColorText, colors.Text},

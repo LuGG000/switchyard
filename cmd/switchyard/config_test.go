@@ -28,7 +28,7 @@ func TestConfigShowsAndSetsSettings(t *testing.T) {
 	if err := json.Unmarshal([]byte(out), &report); err != nil {
 		t.Fatalf("decode %q: %v", out, err)
 	}
-	if report.Schema != configSchema || report.Mode != "ask" || !report.CarryContext {
+	if report.Schema != configSchema || report.Mode != "auto" || !report.CarryContext {
 		t.Errorf("defaults = %+v", report)
 	}
 

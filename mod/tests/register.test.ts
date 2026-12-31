@@ -445,3 +445,27 @@ test('the style page lists every color with its value and marks the chosen one',
   expect(moved).not.toContain('▸ background')
   await ui.unmount()
 })
+
+test('/switchyard autostart turns the pane at start on and off', async ($, on) => {
+  const calls = world(on, withConfig)
+
+  expect((await runCommand($, 'switchyard', 'autostart on')).text).toBe('mod_autostart = true')
+  expect(calls).toContainEqual(['switchyard', 'config', 'set', 'mod_autostart', 'true'])
+  await runCommand($, 'switchyard', 'autostart off')
+  expect(calls).toContainEqual(['switchyard', 'config', 'set', 'mod_autostart', 'false'])
+  expect((await runCommand($, 'switchyard', 'autostart')).text).toMatch(/Usage: \/switchyard/)
+})
+
+test('the pane offers to show itself at start and to keep working', async ($, on) => {
+  const calls = world(on, withConfig)
+  await openAccounts($)
+
+  const ui = await $.ui.mount({ plugin: 'switchyard-mod', surface: 'terminal', component: 'Pane', props: PANE, requestId: 'switchyard' })
+  await ui.press({ key: 'autostart-on' })
+  await ui.press({ key: 'keep-going' })
+  await ui.press({ key: 'ask-wait' })
+  expect(calls).toContainEqual(['switchyard', 'config', 'set', 'mod_autostart', 'true'])
+  expect(calls).toContainEqual(['switchyard', 'config', 'set', 'continue_prompt', 'Continue where you left off.'])
+  expect(calls).toContainEqual(['switchyard', 'config', 'set', 'ask_timeout_seconds', '0'])
+  await ui.unmount()
+})

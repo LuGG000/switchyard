@@ -21,11 +21,11 @@ const (
 	ModeAuto = "auto"
 )
 
-// Defaults of the limits on automatic switches.
-const (
-	DefaultMinSwitchInterval = 10
-	DefaultMaxAutoSwitches   = 6
-)
+// DefaultAskTimeout is the seconds the question of mode ask waits.
+const DefaultAskTimeout = 30
+
+// DefaultContinuePrompt makes claude go on by itself after a switch.
+const DefaultContinuePrompt = "Continue where you left off."
 
 // Profile selection strategies.
 const (
@@ -60,6 +60,11 @@ type Config struct {
 	MinSwitchInterval int `toml:"min_switch_interval_minutes"`
 	// MaxAutoSwitches is the most automatic switches in 24 hours. Zero disables it.
 	MaxAutoSwitches int `toml:"max_auto_switches_per_day"`
+	// AskTimeout is the seconds the terminal question waits before it takes its default answer.
+	// Zero waits until it is answered.
+	AskTimeout int `toml:"ask_timeout_seconds"`
+	// ModAutostart opens the mod's pane when claude starts.
+	ModAutostart bool `toml:"mod_autostart"`
 	// UpdateCheck lets status, list and doctor mention a newer release once a day.
 	UpdateCheck bool `toml:"update_check"`
 	// Notify shows a desktop notification when a session waits for a reset and when the wait is over.
@@ -82,14 +87,14 @@ type Config struct {
 // Default returns the configuration used when no file exists.
 func Default() Config {
 	return Config{
-		Mode:              ModeAsk,
-		CarryContext:      true,
-		UpdateCheck:       true,
-		Notify:            true,
-		MinSwitchInterval: DefaultMinSwitchInterval,
-		MaxAutoSwitches:   DefaultMaxAutoSwitches,
-		Strategy:          StrategySequential,
-		Link:              []string{"projects", "settings.json", "CLAUDE.md", "skills", "agents", "commands", "plugins"},
+		Mode:           ModeAuto,
+		CarryContext:   true,
+		UpdateCheck:    true,
+		Notify:         true,
+		ContinuePrompt: DefaultContinuePrompt,
+		AskTimeout:     DefaultAskTimeout,
+		Strategy:       StrategySequential,
+		Link:           []string{"projects", "settings.json", "CLAUDE.md", "skills", "agents", "commands", "plugins"},
 	}
 }
 
@@ -116,6 +121,9 @@ func (c Config) Validate() error {
 	}
 	if c.MinSwitchInterval < 0 {
 		return fmt.Errorf("min_switch_interval_minutes: %d is negative", c.MinSwitchInterval)
+	}
+	if c.AskTimeout < 0 {
+		return fmt.Errorf("ask_timeout_seconds: %d is negative", c.AskTimeout)
 	}
 	if c.MaxAutoSwitches < 0 {
 		return fmt.Errorf("max_auto_switches_per_day: %d is negative", c.MaxAutoSwitches)
@@ -230,10 +238,13 @@ const (
 	KeyMaxAutoSwitches          = "max_auto_switches_per_day"
 	KeyUpdateCheck              = "update_check"
 	KeyNotify                   = "notify"
+	KeyAskTimeout               = "ask_timeout_seconds"
+	KeyContinuePrompt           = "continue_prompt"
+	KeyModAutostart             = "mod_autostart"
 )
 
 // SettableKeys lists the settings Set can change, in display order.
-var SettableKeys = append([]string{KeyMode, KeyCarryContext, KeyStrategy, KeyProactiveThreshold, KeyProactiveThresholdWeekly, KeyMinSwitchInterval, KeyMaxAutoSwitches, KeyUpdateCheck, KeyNotify}, ColorKeys...)
+var SettableKeys = append([]string{KeyMode, KeyCarryContext, KeyStrategy, KeyProactiveThreshold, KeyProactiveThresholdWeekly, KeyMinSwitchInterval, KeyMaxAutoSwitches, KeyUpdateCheck, KeyNotify, KeyAskTimeout, KeyContinuePrompt, KeyModAutostart}, ColorKeys...)
 
 // Set changes one setting in the config file at path and leaves the rest of the
 // file, comments included, as it is. The value is checked before anything is
@@ -280,7 +291,10 @@ func apply(cfg *Config, key, value string) (string, error) {
 	case KeyStrategy:
 		cfg.Strategy = value
 		return strconv.Quote(value), nil
-	case KeyCarryContext, KeyUpdateCheck, KeyNotify:
+	case KeyContinuePrompt:
+		cfg.ContinuePrompt = value
+		return strconv.Quote(value), nil
+	case KeyCarryContext, KeyUpdateCheck, KeyNotify, KeyModAutostart:
 		b, err := strconv.ParseBool(value)
 		if err != nil {
 			return "", fmt.Errorf("%s: %q is not true or false", key, value)
@@ -290,11 +304,13 @@ func apply(cfg *Config, key, value string) (string, error) {
 			cfg.UpdateCheck = b
 		case KeyNotify:
 			cfg.Notify = b
+		case KeyModAutostart:
+			cfg.ModAutostart = b
 		default:
 			cfg.CarryContext = b
 		}
 		return strconv.FormatBool(b), nil
-	case KeyProactiveThreshold, KeyProactiveThresholdWeekly, KeyMinSwitchInterval, KeyMaxAutoSwitches:
+	case KeyProactiveThreshold, KeyProactiveThresholdWeekly, KeyMinSwitchInterval, KeyMaxAutoSwitches, KeyAskTimeout:
 		n, err := strconv.Atoi(value)
 		if err != nil {
 			return "", fmt.Errorf("%s: %q is not a whole number", key, value)
@@ -306,6 +322,8 @@ func apply(cfg *Config, key, value string) (string, error) {
 			cfg.ProactiveThresholdWeekly = n
 		case KeyMinSwitchInterval:
 			cfg.MinSwitchInterval = n
+		case KeyAskTimeout:
+			cfg.AskTimeout = n
 		default:
 			cfg.MaxAutoSwitches = n
 		}
